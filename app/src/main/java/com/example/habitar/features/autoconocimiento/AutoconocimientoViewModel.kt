@@ -19,7 +19,10 @@ import com.example.habitar.data.ScreeningResponse
 import com.example.habitar.data.ScreeningResultadoSupabase
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -54,6 +57,13 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
 
     var perfilResultado by mutableStateOf<PerfilOrientacion?>(null)
         private set
+
+    var origenResultado by mutableStateOf<OrigenPuntajes?>(null)
+        private set
+
+    private val mutexProcesamiento = Mutex()
+    private var sincronizacion: Job? = null
+    private val claveResultado = "puntajes_versionados"
 
     val preguntasCatq = listOf(
         "Cuando estoy interactuando con alguien, pienso deliberadamente en mi lenguaje corporal o mis expresiones faciales.",
@@ -108,10 +118,8 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
 
     init {
         cargarProgreso()
-        // Recuperar el perfil solo si ambas secciones están confirmadas y completas.
-        if (todasLasSeccionesCompletadas()) {
-            perfilResultado = calcularPerfilReal()
-        }
+        // Recuperar el resultado ya obtenido, sin volver a ejecutar otro motor.
+        if (todasLasSeccionesCompletadas()) restaurarResultado()
     }
 
     private fun obtenerRangoValido(idSeccion: Int): IntRange = when (idSeccion) {
@@ -148,7 +156,10 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         // Un cambio requiere volver a confirmar la sección.
         if (valorAnterior != valor) {
             editor.putBoolean("seccion_${idSeccion}_completada", false)
+            sincronizacion?.cancel()
             perfilResultado = null
+            origenResultado = null
+            editor.remove(claveResultado)
         }
         editor.putBoolean("tiene_progreso_guardado", true)
         editor.apply()
@@ -221,18 +232,17 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun reiniciarProgreso() {
+        sincronizacion?.cancel()
         respuestasCatq.clear()
         respuestasRbq2a.clear()
         perfilResultado = null
+        origenResultado = null
         prefs.edit().clear().apply()
     }
 
-    // 🌟 CÁLCULO PSICOMÉTRICO REAL EN BASE A LAS RESPUESTAS DEL USUARIO
-    fun calcularPerfilReal(): PerfilOrientacion {
-        // --- 1. CAT-Q (Compensación: 1, 4, 5, 6, 11, 14, 15, 18, 20)
-        val itemsCompensacion = listOf(1, 4, 5, 6, 11, 14, 15, 18, 20)
-        val sumaComp = itemsCompensacion.sumOf { respuestasCatq[it] ?: 4 }
-        val mediaComp = sumaComp.toFloat() / itemsCompensacion.size.toFloat() // 1.0 a 7.0
+    private fun crearPerfil(puntajes: PuntajesScreening): PerfilOrientacion {
+        // Los puntajes ya fueron calculados por el motor elegido.
+        val mediaComp = puntajes.catqCompensacion.toFloat() / 9f
 
         val (nivelComp, colorComp, descComp) = when {
             mediaComp < 3.5f -> Triple("Baja", 0xFF798E9C, "Te desenvuelves de forma espontánea en situaciones sociales.")
@@ -241,10 +251,7 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         }
         val progresoComp = ((mediaComp - 1f) / 6f).coerceIn(0.12f, 0.95f)
 
-        // --- 2. CAT-Q (Enmascaramiento: 2, 7, 8, 9, 10, 13, 17, 25)
-        val itemsMascara = listOf(2, 7, 8, 9, 10, 13, 17, 25)
-        val sumaMasc = itemsMascara.sumOf { respuestasCatq[it] ?: 4 }
-        val mediaMasc = sumaMasc.toFloat() / itemsMascara.size.toFloat() // 1.0 a 7.0
+        val mediaMasc = puntajes.catqEnmascaramiento.toFloat() / 8f
 
         val (nivelMasc, colorMasc, descMasc) = when {
             mediaMasc < 3.5f -> Triple("Baja", 0xFF798E9C, "Rara vez sientes la necesidad de controlar cómo te perciben.")
@@ -253,10 +260,7 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         }
         val progresoMasc = ((mediaMasc - 1f) / 6f).coerceIn(0.12f, 0.95f)
 
-        // --- 3. RBQ-2A (Insistencia en rutinas: 1, 4, 6, 7, 9, 10, 11, 13, 14, 15, 17, 19)
-        val itemsRutinas = listOf(1, 4, 6, 7, 9, 10, 11, 13, 14, 15, 17, 19)
-        val sumaRutinas = itemsRutinas.sumOf { respuestasRbq2a[it] ?: 2 }
-        val mediaRutinas = sumaRutinas.toFloat() / itemsRutinas.size.toFloat() // 1.0 a 3.0
+        val mediaRutinas = puntajes.rbqRutinas.toFloat()
 
         val (nivelRut, colorRut, descRut) = when {
             mediaRutinas < 1.6f -> Triple("Baja", 0xFF798E9C, "Te adaptas con facilidad a variaciones en tus rutinas.")
@@ -265,10 +269,7 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         }
         val progresoRut = ((mediaRutinas - 1f) / 2f).coerceIn(0.12f, 0.95f)
 
-        // --- 4. RBQ-2A (Motor repetitivo / Sensorial: 2, 3, 5, 8, 12, 16, 18, 20)
-        val itemsMotor = listOf(2, 3, 5, 8, 12, 16, 18, 20)
-        val sumaMotor = itemsMotor.sumOf { respuestasRbq2a[it] ?: 2 }
-        val mediaMotor = sumaMotor.toFloat() / itemsMotor.size.toFloat() // 1.0 a 3.0
+        val mediaMotor = puntajes.rbqMotor.toFloat()
 
         val (nivelMot, colorMot, descMot) = when {
             mediaMotor < 1.6f -> Triple("Baja", 0xFF798E9C, "Aparece poco en tus respuestas.")
@@ -285,102 +286,119 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         )
     }
 
-    fun procesarResultadosConBackend(onCompletado: () -> Unit) {
-        viewModelScope.launch {
-            // 1. Calculamos de inmediato el perfil local determinista para asegurar datos siempre
-            perfilResultado = calcularPerfilReal()
+    /** El procesamiento pertenece al ciclo de vida de la pantalla (LaunchedEffect). */
+    suspend fun procesarResultadosConBackend(): Boolean = mutexProcesamiento.withLock {
+        if (!todasLasSeccionesCompletadas()) return@withLock false
+        if (perfilResultado != null && origenResultado != null) return@withLock true
 
+        val catq = respuestasCatq.toMap()
+        val rbq = respuestasRbq2a.toMap()
+        if (catq.keys != (1..25).toSet() || catq.values.any { it !in 1..7 } ||
+            rbq.keys != (1..20).toSet() || rbq.values.any { it !in 1..3 }) {
+            return@withLock false
+        }
+        val request = ScreeningRequest(
+            user_id = "USR-APP-LOCAL",
+            catq = RespuestasCatq(catq.mapKeys { it.key.toString() }),
+            rbq2a = RespuestasRbq2a(rbq.mapKeys { it.key.toString() })
+        )
+
+        // El backend es el motor principal. Un fallo de red, HTTP, contrato o timeout
+        // activa el motor local. No se calculan puntajes locales en el camino exitoso.
+        val remoto = try {
+            withTimeoutOrNull(25_000L) {
+                convertirRespuesta(ScreeningApiService.procesarScreening(request), request.user_id)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Log.w("HabiTAR_Backend", "Screening remoto no disponible o inválido.")
+            null
+        }
+        val origen = if (remoto != null) OrigenPuntajes.BACKEND else OrigenPuntajes.LOCAL
+        if (remoto == null) Log.i("HabiTAR_Backend", "Activando cálculo local de respaldo.")
+        val puntajes = remoto ?: MotorPuntajesScreening.calcular(catq, rbq)
+
+        // Nunca publicar un resultado de respuestas que hayan cambiado durante la consulta.
+        if (!todasLasSeccionesCompletadas() || catq != respuestasCatq || rbq != respuestasRbq2a) {
+            return@withLock false
+        }
+        guardarResultado(puntajes, origen)
+        Log.i("HabiTAR_Backend", "Origen del resultado: ${origen.name}")
+
+        // Conservamos la sincronización preexistente solo para sesión activa.
+        // No retrasa el perfil, no recalcula puntajes y no reintenta automáticamente.
+        sincronizacion?.cancel()
+        sincronizacion = viewModelScope.launch {
             try {
-                Log.d("HabiTAR_Backend", "Iniciando sincronización con backend en Render...")
-
-                val catqMap = respuestasCatq.mapKeys { it.key.toString() }
-                val rbq2aMap = respuestasRbq2a.mapKeys { it.key.toString() }
-
-                val request = ScreeningRequest(
-                    user_id = "USR-APP-LOCAL",
-                    catq = if (catqMap.isNotEmpty()) RespuestasCatq(catqMap) else null,
-                    rbq2a = if (rbq2aMap.isNotEmpty()) RespuestasRbq2a(rbq2aMap) else null
-                )
-
-                // Timeout de seguridad: Si Render tarda más de 25 segundos (cold start severo), saltamos con el perfil local
-                val responseBackend = withTimeoutOrNull(25000L) {
-                    ScreeningApiService.procesarScreening(request)
-                }
-
-                Log.d("HabiTAR_Backend", "Screening procesado exitosamente con el backend.")
-
-                // Sincronización en Supabase si el usuario tiene sesión activa
-                guardarEnSupabaseSiDisponible(responseBackend)
-            } catch (e: Exception) {
-                Log.w("HabiTAR_Backend", "Servidor Render en espera o sin conexión: utilizando cálculo local resiliente (${e.message})")
-                // Intentar guardar localmente en Supabase de todas formas
-                guardarEnSupabaseSiDisponible(null)
-                delay(1200)
-            } finally {
-                onCompletado()
+                withTimeoutOrNull(5_000L) { guardarEnSupabaseSiDisponible(puntajes) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Log.w("HabiTAR_Supabase", "No se pudo sincronizar el resultado.")
             }
         }
+        true
     }
 
-    private suspend fun guardarEnSupabaseSiDisponible(responseBackend: ScreeningResponse?) {
+    private fun convertirRespuesta(respuesta: ScreeningResponse, idEsperado: String): PuntajesScreening {
+        require(respuesta.user_id == idEsperado)
+        val c = requireNotNull(respuesta.catq_result)
+        val r = requireNotNull(respuesta.rbq2a_result)
+        return PuntajesScreening(c.total_score, c.compensation_score, c.masking_score,
+            c.assimilation_score, r.total_mean, r.repetitive_motor_mean, r.insistence_on_sameness_mean)
+    }
+
+    // Huella de integridad de la caché (no es anonimización ni cifrado).
+    private fun firmaRespuestas(): String {
+        val datos = (1..25).joinToString(",") { respuestasCatq.getValue(it).toString() } +
+                ":" + (1..20).joinToString(",") { respuestasRbq2a.getValue(it).toString() }
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(datos.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun guardarResultado(p: PuntajesScreening, origen: OrigenPuntajes) {
+        val registro = listOf(MotorPuntajesScreening.VERSION, firmaRespuestas(), origen.name,
+            p.catqTotal, p.catqCompensacion, p.catqEnmascaramiento, p.catqAsimilacion,
+            p.rbqMedia, p.rbqMotor, p.rbqRutinas).joinToString("|")
+        prefs.edit().putString(claveResultado, registro).apply()
+        origenResultado = origen
+        perfilResultado = crearPerfil(p)
+    }
+
+    private fun restaurarResultado() {
+        val guardado = prefs.getString(claveResultado, null) ?: return
         try {
-            val userId = SupabaseConfig.client.auth.currentUserOrNull()?.id
-            if (userId != null) {
-                val catqTotal = responseBackend?.catq_result?.total_score ?: calcularCatqTotalLocal()
-                val catqComp = responseBackend?.catq_result?.compensation_score ?: calcularCatqSubescalaLocal(listOf(1, 4, 5, 6, 11, 14, 15, 18, 20))
-                val catqMasc = responseBackend?.catq_result?.masking_score ?: calcularCatqSubescalaLocal(listOf(2, 7, 8, 9, 10, 13, 17, 25))
-                val catqAsim = responseBackend?.catq_result?.assimilation_score ?: calcularCatqSubescalaLocal(listOf(3, 12, 16, 19, 21, 22, 23, 24))
-
-                val itemsRutinas = listOf(1, 4, 6, 7, 9, 10, 11, 13, 14, 15, 17, 19)
-                val itemsMotor = listOf(2, 3, 5, 8, 12, 16, 18, 20)
-
-                val rbqRut = responseBackend?.rbq2a_result?.insistence_on_sameness_mean
-                    ?: (itemsRutinas.sumOf { respuestasRbq2a[it] ?: 2 }.toDouble() / itemsRutinas.size)
-                val rbqMotor = responseBackend?.rbq2a_result?.repetitive_motor_mean
-                    ?: (itemsMotor.sumOf { respuestasRbq2a[it] ?: 2 }.toDouble() / itemsMotor.size)
-                val rbqMedia = responseBackend?.rbq2a_result?.total_mean
-                    ?: ((rbqRut * itemsRutinas.size + rbqMotor * itemsMotor.size) / 20.0)
-
-                val resumen = "CAT-Q Total: $catqTotal/175 | RBQ-2A Media: ${"%.2f".format(java.util.Locale.US, rbqMedia)}"
-
-                val registro = ScreeningResultadoSupabase(
-                    id_usuario = userId,
-                    catq_total = catqTotal,
-                    catq_compensacion = catqComp,
-                    catq_enmascaramiento = catqMasc,
-                    catq_asimilacion = catqAsim,
-                    rbq2a_media = rbqMedia,
-                    rbq2a_motor = rbqMotor,
-                    rbq2a_rutinas = rbqRut,
-                    resumen_orientacion = resumen
-                )
-
-                SupabaseConfig.client.from("screening_resultados").insert(registro)
-                Log.d("HabiTAR_Supabase", "✅ Resultados de screening guardados en Supabase para el usuario: $userId")
-            } else {
-                Log.d("HabiTAR_Supabase", "ℹ️ Usuario no autenticado en Supabase; resultado conservado en memoria local.")
-            }
-        } catch (e: Exception) {
-            Log.w("HabiTAR_Supabase", "⚠️ No se pudo guardar en Supabase (offline/error): ${e.message}")
+            val campos = guardado.split('|')
+            require(campos.size == 10 && campos[0] == MotorPuntajesScreening.VERSION && campos[1] == firmaRespuestas())
+            val origen = OrigenPuntajes.valueOf(campos[2])
+            val p = PuntajesScreening(campos[3].toInt(), campos[4].toInt(), campos[5].toInt(),
+                campos[6].toInt(), campos[7].toDouble(), campos[8].toDouble(), campos[9].toDouble())
+            origenResultado = origen
+            perfilResultado = crearPerfil(p)
+        } catch (_: Exception) {
+            // Caché incompatible o incompleta: el flujo vuelve al backend-first.
+            prefs.edit().remove(claveResultado).apply()
+            origenResultado = null
+            perfilResultado = null
         }
     }
 
-    private fun calcularCatqTotalLocal(): Int {
-        val itemsInversos = setOf(3, 12, 19, 22, 24)
-        var total = 0
-        for (i in 1..25) {
-            val resp = respuestasCatq[i] ?: 4
-            total += if (i in itemsInversos) (8 - resp) else resp
-        }
-        return total
-    }
-
-    private fun calcularCatqSubescalaLocal(items: List<Int>): Int {
-        val itemsInversos = setOf(3, 12, 19, 22, 24)
-        return items.sumOf { i ->
-            val resp = respuestasCatq[i] ?: 4
-            if (i in itemsInversos) (8 - resp) else resp
-        }
+    private suspend fun guardarEnSupabaseSiDisponible(p: PuntajesScreening) {
+        val userId = SupabaseConfig.client.auth.currentUserOrNull()?.id ?: return
+        val registro = ScreeningResultadoSupabase(
+            id_usuario = userId,
+            catq_total = p.catqTotal,
+            catq_compensacion = p.catqCompensacion,
+            catq_enmascaramiento = p.catqEnmascaramiento,
+            catq_asimilacion = p.catqAsimilacion,
+            rbq2a_media = p.rbqMedia,
+            rbq2a_motor = p.rbqMotor,
+            rbq2a_rutinas = p.rbqRutinas,
+            resumen_orientacion = "CAT-Q Total: ${p.catqTotal}/175 | RBQ-2A Media: ${"%.2f".format(java.util.Locale.US, p.rbqMedia)}"
+        )
+        SupabaseConfig.client.from("screening_resultados").insert(registro)
     }
 
     private fun cargarProgreso() {

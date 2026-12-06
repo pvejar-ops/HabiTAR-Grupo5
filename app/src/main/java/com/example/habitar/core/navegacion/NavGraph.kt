@@ -1,6 +1,7 @@
 package com.example.habitar.core.navegacion
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -153,7 +154,10 @@ fun AppNavGraph(
                     val tieneAvance = autoconocimientoViewModel.obtenerCantidadRespondidas(1) > 0 || autoconocimientoViewModel.obtenerCantidadRespondidas(2) > 0
 
                     if (s1Comp && s2Comp) {
-                        navController.navigate(Screen.AutoconocimientoResultados.route)
+                        val destino = if (autoconocimientoViewModel.perfilResultado != null) {
+                            Screen.AutoconocimientoResultados.route
+                        } else Screen.AutoconocimientoProcesando.route
+                        navController.navigate(destino)
                     } else if (tieneAvance) {
                         navController.navigate(Screen.AutoconocimientoHubSecciones.route)
                     } else {
@@ -409,17 +413,42 @@ fun AppNavGraph(
             ProcesandoScreen(
                 viewModel = autoconocimientoViewModel,
                 onProcesamientoExitoso = {
-                    navController.navigate(Screen.AutoconocimientoResultados.route) {
-                        popUpTo(Screen.AutoconocimientoHubSecciones.route)
+                    if (navController.currentDestination?.route == Screen.AutoconocimientoProcesando.route) {
+                        navController.navigate(Screen.AutoconocimientoResultados.route) {
+                            popUpTo(Screen.Menu.route)
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                onProcesamientoInvalido = {
+                    if (navController.currentDestination?.route == Screen.AutoconocimientoProcesando.route) {
+                        navController.navigate(Screen.AutoconocimientoHubSecciones.route) {
+                            popUpTo(Screen.AutoconocimientoProcesando.route) { inclusive = true }
+                        }
                     }
                 }
             )
         }
 
         composable(Screen.AutoconocimientoResultados.route) {
+            if (autoconocimientoViewModel.perfilResultado == null) {
+                LaunchedEffect(Unit) {
+                    val destino = if (autoconocimientoViewModel.todasLasSeccionesCompletadas()) {
+                        Screen.AutoconocimientoProcesando.route
+                    } else Screen.AutoconocimientoHubSecciones.route
+                    navController.navigate(destino) {
+                        popUpTo(Screen.AutoconocimientoResultados.route) { inclusive = true }
+                    }
+                }
+                return@composable
+            }
             ResultadosScreen(
                 viewModel = autoconocimientoViewModel,
-                onVolverClick = { navController.navigate(Screen.Menu.route) },
+                onVolverClick = {
+                    if (!navController.popBackStack(Screen.Menu.route, inclusive = false)) {
+                        navController.navigate(Screen.Menu.route) { launchSingleTop = true }
+                    }
+                },
                 onInformePdfClick = { navController.navigate(Screen.AutoconocimientoProximosPasos.route) },
                 onExplorarClick = { navController.navigate(Screen.AutoconocimientoPreguntasSugeridas.route) },
                 onReiniciarCuestionarioClick = {
@@ -460,8 +489,16 @@ fun AppNavGraph(
                 rawPregunta
             }
 
-            // Perfil psicométrico real calculado para este usuario
-            val perfil = autoconocimientoViewModel.perfilResultado ?: autoconocimientoViewModel.calcularPerfilReal()
+            // La orientación nunca debe calcular otro perfil por su cuenta.
+            val perfil = autoconocimientoViewModel.perfilResultado
+            if (perfil == null) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Screen.AutoconocimientoResultados.route) {
+                        popUpTo(Screen.AutoconocimientoRespuestaOrientativa.route) { inclusive = true }
+                    }
+                }
+                return@composable
+            }
 
             RespuestaOrientativaScreen(
                 textoPregunta = textoPregunta,
@@ -473,6 +510,15 @@ fun AppNavGraph(
         }
 
         composable(Screen.AutoconocimientoProximosPasos.route) {
+            if (autoconocimientoViewModel.todasLasSeccionesCompletadas() &&
+                autoconocimientoViewModel.perfilResultado == null) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(Screen.AutoconocimientoProcesando.route) {
+                        popUpTo(Screen.AutoconocimientoProximosPasos.route) { inclusive = true }
+                    }
+                }
+                return@composable
+            }
             // Exportar solo el perfil ya calculado y con ambas secciones confirmadas.
             val perfilInforme = if (autoconocimientoViewModel.todasLasSeccionesCompletadas()) {
                 autoconocimientoViewModel.perfilResultado

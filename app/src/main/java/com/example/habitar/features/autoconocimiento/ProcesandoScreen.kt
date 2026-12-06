@@ -27,12 +27,15 @@ private val VerdeDisclaimerTexto = Color(0xFF2E5A44)
 @Composable
 fun ProcesandoScreen(
     viewModel: AutoconocimientoViewModel,
-    onProcesamientoExitoso: () -> Unit
+    onProcesamientoExitoso: () -> Unit,
+    onProcesamientoInvalido: () -> Unit
 ) {
-    // Al entrar a la pantalla, llama al backend de Render y al terminar viaja a S12
-    LaunchedEffect(Unit) {
-        viewModel.procesarResultadosConBackend {
+    // Al salir de la pantalla se cancela la consulta y no se navega tardíamente.
+    LaunchedEffect(viewModel) {
+        if (viewModel.procesarResultadosConBackend()) {
             onProcesamientoExitoso()
+        } else {
+            onProcesamientoInvalido()
         }
     }
 
@@ -95,7 +98,7 @@ fun ProcesandoScreen(
 
             // Subtítulo calmado
             Text(
-                text = "Puede tardar un momento. Puedes dejar la app abierta o volver más tarde: te avisaremos cuando esté lista.",
+                text = "Puede tardar un momento. Tus respuestas ya están guardadas en este dispositivo.",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 color = TextoSecundario,

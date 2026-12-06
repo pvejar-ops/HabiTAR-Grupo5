@@ -43,7 +43,7 @@ fun ResultadosScreen(
     val context = LocalContext.current
     var mostrarDialogoReiniciar by remember { mutableStateOf(false) }
 
-    val perfil = viewModel.perfilResultado ?: viewModel.calcularPerfilReal()
+    val perfil = viewModel.perfilResultado ?: return
 
     Scaffold(
         containerColor = FondoPantalla,

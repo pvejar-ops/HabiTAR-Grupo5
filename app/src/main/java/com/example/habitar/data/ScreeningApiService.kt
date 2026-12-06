@@ -24,9 +24,11 @@ object ScreeningApiService {
     }
 
     suspend fun procesarScreening(request: ScreeningRequest): ScreeningResponse {
-        return cliente.post("$BASE_URL/api/v1/screening/process") {
+        val respuesta = cliente.post("$BASE_URL/api/v1/screening/process") {
             contentType(ContentType.Application.Json)
             setBody(request)
-        }.body()
+        }
+        check(respuesta.status.value in 200..299) { "Respuesta HTTP no exitosa" }
+        return respuesta.body()
     }
 }
