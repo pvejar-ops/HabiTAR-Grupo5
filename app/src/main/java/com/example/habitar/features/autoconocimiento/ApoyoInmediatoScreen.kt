@@ -1,18 +1,25 @@
 package com.example.habitar.features.autoconocimiento
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +43,7 @@ fun ApoyoInmediatoScreen(
     onIrAEmergenciaClick: () -> Unit
 ) {
     val context = LocalContext.current
+    var mostrarServicios by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = FondoPantalla,
@@ -54,7 +62,7 @@ fun ApoyoInmediatoScreen(
                         onClick = onVolverClick,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
+                            .heightIn(min = 54.dp),
                         shape = RoundedCornerShape(28.dp),
                         border = BorderStroke(1.5.dp, MoradoPrimario)
                     ) {
@@ -63,7 +71,8 @@ fun ApoyoInmediatoScreen(
                             color = MoradoPrimario,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = 0.5.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -134,158 +143,255 @@ fun ApoyoInmediatoScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Tarjeta 1: Ir a Emergencia (Destacada con borde morado)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onIrAEmergenciaClick() },
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.5.dp, MoradoPrimario)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF5E72E4)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "☎",
-                            fontSize = 22.sp,
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Ir a Emergencia",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextoNegro
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "Tus contactos y pasos para calmarte",
-                            fontSize = 13.sp,
-                            color = GrisApoyo
-                        )
-                    }
-                }
-            }
+            // Las dos acciones comparten el mismo borde y la misma flecha.
+            TarjetaApoyoInmediato(
+                icono = "☎",
+                iconoFondo = MoradoHeader,
+                iconoColor = Color.White,
+                titulo = "Ir a Emergencia",
+                subtitulo = "Tus contactos y pasos para calmarte",
+                onClick = onIrAEmergenciaClick
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Tarjeta 2: Hablar con alguien de confianza
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFE0F2E9)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "♡",
-                            fontSize = 22.sp,
-                            color = Color(0xFF3B7A57)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Hablar con alguien de confianza",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextoNegro
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "Una persona cercana puede acompañarte",
-                            fontSize = 13.sp,
-                            color = GrisApoyo
-                        )
-                    }
-                }
-            }
+            // Consejo informativo: no abre ninguna pantalla.
+            TarjetaApoyoInmediato(
+                icono = "♡",
+                iconoFondo = Color(0xFFDCEDE5),
+                iconoColor = Color(0xFF3B7A57),
+                titulo = "Hablar con alguien de confianza",
+                subtitulo = "Una persona cercana puede acompañarte",
+                onClick = null
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Tarjeta 3: Servicios de salud o emergencia (Marca al 131 o 4141)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        // Enlace directo al fono salud 4141
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:4141"))
-                        context.startActivity(intent)
-                    },
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFEDF0FA)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "✚",
-                            fontSize = 20.sp,
-                            color = MoradoHeader,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Servicios de salud o emergencia",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextoNegro
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = "Si estás en peligro inmediato",
-                            fontSize = 13.sp,
-                            color = GrisApoyo
-                        )
-                    }
-                }
-            }
+            TarjetaApoyoInmediato(
+                icono = "✚",
+                iconoFondo = Color(0xFFEDF0FA),
+                iconoColor = MoradoHeader,
+                titulo = "Servicios de salud o emergencia",
+                subtitulo = "Consulta los números de asistencia disponibles",
+                onClick = { mostrarServicios = true }
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (mostrarServicios) {
+        AlertDialog(
+            onDismissRequest = { mostrarServicios = false },
+            containerColor = Color(0xFFF0EDF5),
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "Servicios de apoyo",
+                    fontWeight = FontWeight.Bold,
+                    color = TextoNegro
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Selecciona el servicio que necesitas.",
+                        color = TextoSecundario,
+                        fontSize = 14.sp
+                    )
+                    OpcionServicioApoyo(
+                        titulo = "SAMU",
+                        numero = "131",
+                        descripcion = "Emergencias médicas o peligro vital.",
+                        colorNumero = Color(0xFFC62828),
+                        onClick = { abrirMarcadorApoyo(context, "131") }
+                    )
+                    OpcionServicioApoyo(
+                        titulo = "Prevención del suicidio",
+                        numero = "*4141",
+                        descripcion = "Apoyo gratuito y confidencial ante crisis asociadas al suicidio. Desde celulares, las 24 horas.",
+                        colorNumero = MoradoHeader,
+                        onClick = { abrirMarcadorApoyo(context, "*4141") }
+                    )
+                    OpcionServicioApoyo(
+                        titulo = "Salud Responde",
+                        numero = "600 360 7777",
+                        descripcion = "Información y orientación en salud, las 24 horas.",
+                        colorNumero = MoradoHeader,
+                        onClick = { abrirMarcadorApoyo(context, "6003607777") }
+                    )
+                    Text(
+                        text = "Se abrirá el marcador de tu teléfono. Tú decides si realizas la llamada.",
+                        color = GrisApoyo,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mostrarServicios = false }) {
+                    Text(
+                        text = "CERRAR",
+                        color = MoradoPrimario,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        )
+    }
+}
+
+// Tarjeta interactiva o consejo, según tenga una acción asociada.
+@Composable
+private fun TarjetaApoyoInmediato(
+    icono: String,
+    iconoFondo: Color,
+    iconoColor: Color,
+    titulo: String,
+    subtitulo: String,
+    onClick: (() -> Unit)?
+) {
+    val interactiva = onClick != null
+    val contenido: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconoFondo),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = icono,
+                    fontSize = 22.sp,
+                    color = iconoColor
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titulo,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (interactiva) TextoNegro else Color(0xFF2E5A44)
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subtitulo,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = if (interactiva) GrisApoyo else Color(0xFF426B58)
+                )
+            }
+
+            if (interactiva) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MoradoPrimario
+                )
+            }
+        }
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.5.dp, MoradoPrimario),
+            content = contenido
+        )
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color(0xFFEDF6F2),
+            content = contenido
+        )
+    }
+}
+
+@Composable
+private fun OpcionServicioApoyo(
+    titulo: String,
+    numero: String,
+    descripcion: String,
+    colorNumero: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titulo,
+                    color = TextoNegro,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = numero,
+                    color = colorNumero,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = descripcion,
+                    color = TextoSecundario,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = Icons.Filled.Call,
+                contentDescription = null,
+                tint = colorNumero
+            )
+        }
+    }
+}
+
+// ACTION_DIAL abre el marcador sin llamar ni solicitar permiso CALL_PHONE.
+// Uri.fromParts conserva el número especial *4141 como parte del esquema tel.
+private fun abrirMarcadorApoyo(context: Context, numero: String) {
+    try {
+        val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null))
+        context.startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            "No hay marcador disponible. Número de asistencia: $numero",
+            Toast.LENGTH_LONG
+        ).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(
+            context,
+            "No se pudo abrir el marcador. Número: $numero",
+            Toast.LENGTH_LONG
+        ).show()
     }
 }

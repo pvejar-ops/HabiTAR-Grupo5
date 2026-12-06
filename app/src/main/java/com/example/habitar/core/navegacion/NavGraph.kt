@@ -473,7 +473,12 @@ fun AppNavGraph(
         }
 
         composable(Screen.AutoconocimientoProximosPasos.route) {
+            // Exportar solo el perfil ya calculado y con ambas secciones confirmadas.
+            val perfilInforme = if (autoconocimientoViewModel.todasLasSeccionesCompletadas()) {
+                autoconocimientoViewModel.perfilResultado
+            } else null
             ProximosPasosScreen(
+                perfil = perfilInforme,
                 onVolverClick = { navController.popBackStack() },
                 onVolverAlMenuClick = { navController.navigate(Screen.Menu.route) },
                 onIrAHerramientasClick = { navController.navigate(Screen.Menu.route) }
