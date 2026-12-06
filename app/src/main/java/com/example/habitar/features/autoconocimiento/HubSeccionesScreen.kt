@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class EstadoSeccion {
-    COMPLETA, EN_CURSO, POR_EMPEZAR
+    COMPLETA, EN_CURSO, POR_EMPEZAR, PROXIMAMENTE
 }
 
 data class ItemSeccion(
@@ -56,9 +56,22 @@ fun HubSeccionesScreen(
     val context = LocalContext.current
     var mostrarDialogoReiniciar by remember { mutableStateOf(false) }
 
-    // 1. Estado real de la Sección 1
-    val respondidasCatq = viewModel.obtenerCantidadRespondidas(1)
-    val catqCompleta = viewModel.estaSeccionCompletada(1) || respondidasCatq >= 25
+    // Una respuesta cuenta solo si pertenece a una pregunta y rango válidos.
+    val totalCatq = viewModel.obtenerTotalPreguntas(1)
+    val totalRbq = viewModel.obtenerTotalPreguntas(2)
+    val respondidasCatq = (1..totalCatq).count { id ->
+        viewModel.obtenerRespuestaActual(1, id)?.let { it in 1..7 } == true
+    }
+    val respondidasRbq = (1..totalRbq).count { id ->
+        viewModel.obtenerRespuestaActual(2, id)?.let { it in 1..3 } == true
+    }
+
+    // La sección requiere todas sus respuestas y la confirmación de revisión.
+    val catqCompleta = totalCatq > 0 && respondidasCatq == totalCatq &&
+            viewModel.estaSeccionCompletada(1)
+    val rbqCompleta = totalRbq > 0 && respondidasRbq == totalRbq &&
+            viewModel.estaSeccionCompletada(2)
+
     val estado1 = when {
         catqCompleta -> EstadoSeccion.COMPLETA
         respondidasCatq > 0 -> EstadoSeccion.EN_CURSO
@@ -66,13 +79,11 @@ fun HubSeccionesScreen(
     }
     val textoEstado1 = when (estado1) {
         EstadoSeccion.COMPLETA -> "Completa"
-        EstadoSeccion.EN_CURSO -> "En curso · $respondidasCatq/25"
+        EstadoSeccion.EN_CURSO -> "En curso · $respondidasCatq/$totalCatq"
         EstadoSeccion.POR_EMPEZAR -> "Por empezar"
+        EstadoSeccion.PROXIMAMENTE -> "Próximamente"
     }
 
-    // 2. Estado real de la Sección 2
-    val respondidasRbq = viewModel.obtenerCantidadRespondidas(2)
-    val rbqCompleta = viewModel.estaSeccionCompletada(2) || respondidasRbq >= 20
     val estado2 = when {
         rbqCompleta -> EstadoSeccion.COMPLETA
         respondidasRbq > 0 -> EstadoSeccion.EN_CURSO
@@ -80,11 +91,13 @@ fun HubSeccionesScreen(
     }
     val textoEstado2 = when (estado2) {
         EstadoSeccion.COMPLETA -> "Completa"
-        EstadoSeccion.EN_CURSO -> "En curso · $respondidasRbq/20"
+        EstadoSeccion.EN_CURSO -> "En curso · $respondidasRbq/$totalRbq"
         EstadoSeccion.POR_EMPEZAR -> "Por empezar"
+        EstadoSeccion.PROXIMAMENTE -> "Próximamente"
     }
 
     val ambasCompletas = catqCompleta && rbqCompleta
+    val seccionesCompletas = listOf(catqCompleta, rbqCompleta).count { it }
 
     val secciones = listOf(
         ItemSeccion(
@@ -116,8 +129,8 @@ fun HubSeccionesScreen(
             iconoSimbolo = "🔍",
             iconoFondo = Color(0xFFE0F2FE),
             iconoColor = Color(0xFF0284C7),
-            estado = EstadoSeccion.POR_EMPEZAR,
-            textoEstado = "Por empezar",
+            estado = EstadoSeccion.PROXIMAMENTE,
+            textoEstado = "Próximamente",
             habilitada = false
         ),
         ItemSeccion(
@@ -127,8 +140,8 @@ fun HubSeccionesScreen(
             iconoSimbolo = "🏠",
             iconoFondo = Color(0xFFFEF3C7),
             iconoColor = Color(0xFFD97706),
-            estado = EstadoSeccion.POR_EMPEZAR,
-            textoEstado = "Por empezar",
+            estado = EstadoSeccion.PROXIMAMENTE,
+            textoEstado = "Próximamente",
             habilitada = false
         )
     )
@@ -181,7 +194,7 @@ fun HubSeccionesScreen(
 
             // Subtítulo
             Text(
-                text = "Completa las secciones para ver tu orientación. Puedes hacerlas en el orden que quieras y pausar cuando lo necesites.",
+                text = "Completa las dos secciones disponibles para ver tu orientación. Puedes hacerlas en el orden que quieras y pausar cuando lo necesites.",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 color = TextoSecundario,
@@ -190,26 +203,28 @@ fun HubSeccionesScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Barra de progreso dinámica
+            // Progreso de las dos secciones disponibles (0, 50 o 100 %).
+            Text(
+                text = "$seccionesCompletas de 2 secciones completadas",
+                color = TextoSecundario,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val colorSeg1 = when {
-                    catqCompleta -> MoradoPrimario
-                    respondidasCatq > 0 -> MoradoHeader
-                    else -> Color(0xFFE2E4F0)
-                }
-                val colorSeg2 = when {
-                    rbqCompleta -> MoradoPrimario
-                    respondidasRbq > 0 -> MoradoHeader
-                    else -> Color(0xFFE2E4F0)
-                }
-
-                Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(colorSeg1))
-                Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(colorSeg2))
-                Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFE2E4F0)))
-                Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFE2E4F0)))
+                Box(
+                    modifier = Modifier.weight(1f).height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (catqCompleta) MoradoPrimario else Color(0xFFE2E4F0))
+                )
+                Box(
+                    modifier = Modifier.weight(1f).height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (rbqCompleta) MoradoPrimario else Color(0xFFE2E4F0))
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -219,11 +234,7 @@ fun HubSeccionesScreen(
                 TarjetaHubSeccion(
                     seccion = seccion,
                     onClick = {
-                        if (seccion.habilitada) {
-                            onSelectSeccion(seccion.id)
-                        } else {
-                            Toast.makeText(context, "Esta sección corresponde a otra etapa del proyecto", Toast.LENGTH_SHORT).show()
-                        }
+                        if (seccion.habilitada) onSelectSeccion(seccion.id)
                     }
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -280,7 +291,7 @@ fun HubSeccionesScreen(
                 )
             }
 
-            // Enlace para Reiniciar Cuestionario (Ley 21.719)
+            // Enlace para reiniciar el progreso local
             if (respondidasCatq > 0 || respondidasRbq > 0 || catqCompleta || rbqCompleta) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(
@@ -288,7 +299,7 @@ fun HubSeccionesScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Reiniciar cuestionario y borrar respuestas",
+                        text = "Reiniciar cuestionario y borrar respuestas locales",
                         color = Color(0xFFE53935),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -310,7 +321,7 @@ fun HubSeccionesScreen(
                 title = { Text(text = "¿Reiniciar cuestionario?", fontWeight = FontWeight.Bold) },
                 text = {
                     Text(
-                        text = "Se borrarán todas las respuestas guardadas en tu teléfono (cumpliendo la Ley 21.719 de privacidad) para que puedas comenzar de cero.",
+                        text = "Se borrarán las respuestas y el progreso guardados en este dispositivo para que puedas comenzar de cero. Esta acción no elimina resultados que se hayan guardado en el servidor ni archivos PDF descargados.",
                         fontSize = 14.sp,
                         color = TextoSecundario
                     )
@@ -320,7 +331,7 @@ fun HubSeccionesScreen(
                         onClick = {
                             viewModel.reiniciarProgreso()
                             mostrarDialogoReiniciar = false
-                            Toast.makeText(context, "Respuestas borradas. Puedes comenzar de nuevo.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Progreso local borrado. Puedes comenzar de nuevo.", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
                     ) {
@@ -345,17 +356,19 @@ private fun TarjetaHubSeccion(
     val (badgeFondo, badgeTextoColor) = when (seccion.estado) {
         EstadoSeccion.COMPLETA -> Color(0xFFE0F2E9) to Color(0xFF2E5A44)
         EstadoSeccion.EN_CURSO -> Color(0xFFE6E9FC) to MoradoPrimario
-        EstadoSeccion.POR_EMPEZAR -> Color(0xFFF0F1F5) to GrisApoyo
+        EstadoSeccion.POR_EMPEZAR -> Color(0xFFF0F1F5) to Color(0xFF596470)
+        EstadoSeccion.PROXIMAMENTE -> Color(0xFFE5E7EB) to Color(0xFF596470)
     }
 
-    val alphaCard = if (seccion.habilitada) 1f else 0.75f
+    val fondoTarjeta = if (seccion.habilitada) Color.White else Color(0xFFF0F1F5)
+    val colorTitulo = if (seccion.habilitada) TextoNegro else Color(0xFF595F69)
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .clickable(enabled = seccion.habilitada, onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = alphaCard),
+        color = fondoTarjeta,
         border = BorderStroke(1.dp, Color(0xFFE5E7EB))
     ) {
         Row(
@@ -368,7 +381,7 @@ private fun TarjetaHubSeccion(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(seccion.iconoFondo),
+                    .background(if (seccion.habilitada) seccion.iconoFondo else Color(0xFFE3E5EB)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -384,13 +397,13 @@ private fun TarjetaHubSeccion(
                     text = seccion.titulo,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextoNegro
+                    color = colorTitulo
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = seccion.subtitulo,
                     fontSize = 13.sp,
-                    color = GrisApoyo
+                    color = Color(0xFF596470)
                 )
             }
 

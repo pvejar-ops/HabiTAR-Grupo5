@@ -175,7 +175,11 @@ fun InstruccionesSeccionScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Leerás frases sobre cosas que algunas personas hacen o sienten. Elige qué tan seguido te pasan a ti.",
+                text = if (idSeccion == 1) {
+                    "Leerás frases sobre cómo te relacionas. Elige qué tan de acuerdo estás con cada frase, en una escala del 1 al 7."
+                } else {
+                    "Leerás frases sobre tus rutinas e intereses. Elige con qué frecuencia te ocurre cada situación, en una escala del 1 al 3."
+                },
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,
                 color = Color(0xFF4A4A58),
@@ -261,7 +265,7 @@ fun InstruccionesSeccionScreen(
 
             // --- 4. TEXTO TRANQUILIZADOR ---
             Text(
-                text = "No hay respuestas buenas ni malas. Si dudas, elige la que más se acerque.",
+                text = "No hay respuestas buenas ni malas. Si dudas, elige la que más se acerque a tu experiencia. No hay tiempo límite.",
                 fontSize = 13.sp,
                 color = Color(0xFF6B7280),
                 lineHeight = 18.sp,
