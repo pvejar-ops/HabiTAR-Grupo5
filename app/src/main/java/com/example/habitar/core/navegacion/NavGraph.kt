@@ -276,7 +276,9 @@ fun AppNavGraph(
                     navController.navigate(Screen.AutoconocimientoApoyoInmediato.route)
                 },
                 onVerOrientacion = {
-                    navController.navigate(Screen.AutoconocimientoProcesando.route)
+                    if (autoconocimientoViewModel.todasLasSeccionesCompletadas()) {
+                        navController.navigate(Screen.AutoconocimientoProcesando.route)
+                    }
                 }
             )
         }
@@ -387,14 +389,16 @@ fun AppNavGraph(
                     navController.navigate(Screen.AutoconocimientoPregunta.createRoute(idSeccion, indice, esModoEdicion = true))
                 },
                 onConfirmarClick = {
-                    autoconocimientoViewModel.marcarSeccionCompletada(idSeccion)
-                    val s1Comp = autoconocimientoViewModel.estaSeccionCompletada(1)
-                    val s2Comp = autoconocimientoViewModel.estaSeccionCompletada(2)
-                    if (s1Comp && s2Comp) {
-                        navController.navigate(Screen.AutoconocimientoProcesando.route)
-                    } else {
-                        navController.navigate(Screen.AutoconocimientoHubSecciones.route) {
-                            popUpTo(Screen.AutoconocimientoHubSecciones.route) { inclusive = true }
+                    val confirmacionExitosa =
+                        autoconocimientoViewModel.marcarSeccionCompletada(idSeccion)
+
+                    if (confirmacionExitosa) {
+                        if (autoconocimientoViewModel.todasLasSeccionesCompletadas()) {
+                            navController.navigate(Screen.AutoconocimientoProcesando.route)
+                        } else {
+                            navController.navigate(Screen.AutoconocimientoHubSecciones.route) {
+                                popUpTo(Screen.AutoconocimientoHubSecciones.route) { inclusive = true }
+                            }
                         }
                     }
                 }

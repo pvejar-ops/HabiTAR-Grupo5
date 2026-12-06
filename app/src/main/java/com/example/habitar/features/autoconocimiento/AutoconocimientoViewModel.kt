@@ -55,13 +55,6 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
     var perfilResultado by mutableStateOf<PerfilOrientacion?>(null)
         private set
 
-    init {
-        cargarProgreso()
-        if (respuestasCatq.isNotEmpty() || respuestasRbq2a.isNotEmpty()) {
-            perfilResultado = calcularPerfilReal()
-        }
-    }
-
     val preguntasCatq = listOf(
         "Cuando estoy interactuando con alguien, pienso deliberadamente en mi lenguaje corporal o mis expresiones faciales.",
         "Monitoreo mi lenguaje corporal o mis expresiones faciales para que parezcan naturales.",
@@ -113,40 +106,92 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
         "¿Tienes frases, citas de series o sonidos que repites mentalmente o en voz alta con frecuencia?"
     )
 
+    init {
+        cargarProgreso()
+        // Recuperar el perfil solo si ambas secciones están confirmadas y completas.
+        if (todasLasSeccionesCompletadas()) {
+            perfilResultado = calcularPerfilReal()
+        }
+    }
+
+    private fun obtenerRangoValido(idSeccion: Int): IntRange = when (idSeccion) {
+        1 -> 1..7
+        2 -> 1..3
+        else -> IntRange.EMPTY
+    }
+
+    fun esRespuestaValida(idSeccion: Int, idPregunta: Int, valor: Int): Boolean {
+        return idPregunta in 1..obtenerTotalPreguntas(idSeccion) &&
+                valor in obtenerRangoValido(idSeccion)
+    }
+
     fun guardarRespuesta(idSeccion: Int, idPregunta: Int, valor: Int) {
+        if (!esRespuestaValida(idSeccion, idPregunta, valor)) {
+            Log.w("HabiTAR_Validacion", "Se rechazó una respuesta inválida.")
+            return
+        }
+
+        val valorAnterior = obtenerRespuestaActual(idSeccion, idPregunta)
         val editor = prefs.edit()
-        if (idSeccion == 1) {
-            respuestasCatq[idPregunta] = valor
-            editor.putInt("catq_p_$idPregunta", valor)
-        } else if (idSeccion == 2) {
-            respuestasRbq2a[idPregunta] = valor
-            editor.putInt("rbq2a_p_$idPregunta", valor)
+        when (idSeccion) {
+            1 -> {
+                respuestasCatq[idPregunta] = valor
+                editor.putInt("catq_p_$idPregunta", valor)
+            }
+            2 -> {
+                respuestasRbq2a[idPregunta] = valor
+                editor.putInt("rbq2a_p_$idPregunta", valor)
+            }
+            else -> return
+        }
+
+        // Un cambio requiere volver a confirmar la sección.
+        if (valorAnterior != valor) {
+            editor.putBoolean("seccion_${idSeccion}_completada", false)
+            perfilResultado = null
         }
         editor.putBoolean("tiene_progreso_guardado", true)
         editor.apply()
     }
 
     fun obtenerRespuestaActual(idSeccion: Int, idPregunta: Int): Int? {
-        return if (idSeccion == 1) respuestasCatq[idPregunta] else respuestasRbq2a[idPregunta]
+        val valor = obtenerMapaRespuestas(idSeccion)[idPregunta] ?: return null
+        return valor.takeIf { esRespuestaValida(idSeccion, idPregunta, it) }
     }
 
-    fun obtenerPrimerIndiceSinResponder(idSeccion: Int): Int {
-        val total = obtenerTotalPreguntas(idSeccion)
-        val respuestas = obtenerMapaRespuestas(idSeccion)
-        for (i in 1..total) {
-            if (!respuestas.containsKey(i)) {
-                return i - 1
-            }
+    fun obtenerPreguntasPendientes(idSeccion: Int): List<Int> {
+        return (1..obtenerTotalPreguntas(idSeccion)).filter { idPregunta ->
+            obtenerRespuestaActual(idSeccion, idPregunta) == null
         }
-        return 0
     }
 
-    fun marcarSeccionCompletada(idSeccion: Int) {
+    // Los identificadores comienzan en 1; los índices de navegación en 0.
+    fun obtenerPrimerIndiceSinResponder(idSeccion: Int): Int {
+        return obtenerPreguntasPendientes(idSeccion).firstOrNull()?.minus(1) ?: 0
+    }
+
+    fun puedeConfirmarSeccion(idSeccion: Int): Boolean {
+        val totalEsperado = when (idSeccion) {
+            1 -> 25
+            2 -> 20
+            else -> return false
+        }
+        return obtenerTotalPreguntas(idSeccion) == totalEsperado &&
+                obtenerPreguntasPendientes(idSeccion).isEmpty()
+    }
+
+    fun marcarSeccionCompletada(idSeccion: Int): Boolean {
+        if (!puedeConfirmarSeccion(idSeccion)) {
+            Log.w("HabiTAR_Validacion", "No se puede confirmar una sección incompleta.")
+            return false
+        }
         prefs.edit().putBoolean("seccion_${idSeccion}_completada", true).apply()
+        return true
     }
 
     fun estaSeccionCompletada(idSeccion: Int): Boolean {
-        return prefs.getBoolean("seccion_${idSeccion}_completada", false)
+        return puedeConfirmarSeccion(idSeccion) &&
+                prefs.getBoolean("seccion_${idSeccion}_completada", false)
     }
 
     fun todasLasSeccionesCompletadas(): Boolean {
@@ -154,19 +199,21 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun obtenerCantidadRespondidas(idSeccion: Int): Int {
-        return if (idSeccion == 1) respuestasCatq.size else respuestasRbq2a.size
+        return obtenerTotalPreguntas(idSeccion) - obtenerPreguntasPendientes(idSeccion).size
     }
 
-    fun obtenerTotalPreguntas(idSeccion: Int): Int {
-        return if (idSeccion == 1) preguntasCatq.size else preguntasRbq2a.size
+    fun obtenerTotalPreguntas(idSeccion: Int): Int = obtenerPreguntas(idSeccion).size
+
+    fun obtenerPreguntas(idSeccion: Int): List<String> = when (idSeccion) {
+        1 -> preguntasCatq
+        2 -> preguntasRbq2a
+        else -> emptyList()
     }
 
-    fun obtenerPreguntas(idSeccion: Int): List<String> {
-        return if (idSeccion == 1) preguntasCatq else preguntasRbq2a
-    }
-
-    fun obtenerMapaRespuestas(idSeccion: Int): Map<Int, Int> {
-        return if (idSeccion == 1) respuestasCatq else respuestasRbq2a
+    fun obtenerMapaRespuestas(idSeccion: Int): Map<Int, Int> = when (idSeccion) {
+        1 -> respuestasCatq
+        2 -> respuestasRbq2a
+        else -> emptyMap()
     }
 
     fun setAyudaVisible(visible: Boolean) {
@@ -337,14 +384,21 @@ class AutoconocimientoViewModel(application: Application) : AndroidViewModel(app
     }
 
     private fun cargarProgreso() {
-        for (i in 1..25) {
+        // Recuperar únicamente respuestas válidas.
+        for (i in 1..preguntasCatq.size) {
             if (prefs.contains("catq_p_$i")) {
-                respuestasCatq[i] = prefs.getInt("catq_p_$i", 0)
+                val valor = prefs.getInt("catq_p_$i", 0)
+                if (esRespuestaValida(1, i, valor)) {
+                    respuestasCatq[i] = valor
+                }
             }
         }
-        for (i in 1..20) {
+        for (i in 1..preguntasRbq2a.size) {
             if (prefs.contains("rbq2a_p_$i")) {
-                respuestasRbq2a[i] = prefs.getInt("rbq2a_p_$i", 0)
+                val valor = prefs.getInt("rbq2a_p_$i", 0)
+                if (esRespuestaValida(2, i, valor)) {
+                    respuestasRbq2a[i] = valor
+                }
             }
         }
     }
