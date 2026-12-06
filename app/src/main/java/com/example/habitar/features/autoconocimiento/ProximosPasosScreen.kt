@@ -45,12 +45,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val MoradoHeader = Color(0xFF5E72E4)
-private val MoradoPrimario = Color(0xFF6C63FF)
+private val MoradoHeader = Color(0xFF4E5FC6)
+private val MoradoPrimario = Color(0xFF584BD6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
 private val TextoSecundario = Color(0xFF49454F)
-private val GrisApoyo = Color(0xFF6B7280)
+private val GrisApoyo = Color(0xFF5F6674)
 
 @Composable
 fun ProximosPasosScreen(
@@ -288,7 +288,7 @@ private class InformePdfHabiTAR(private val documento: PdfDocument) {
     private val alto = 842f
     private val margen = 38f
     private val contenido = ancho - 2 * margen
-    private val morado = AndroidColor.parseColor("#5E72E4")
+    private val morado = AndroidColor.parseColor("#4E5FC6")
     private val negro = AndroidColor.parseColor("#1C1B1F")
     private val gris = AndroidColor.parseColor("#49454F")
     private val grisClaro = AndroidColor.parseColor("#E5E7EB")
@@ -407,7 +407,12 @@ private class InformePdfHabiTAR(private val documento: PdfDocument) {
         val barraW = contenido - 24f
         rect(x, barraY, barraW, 7f, 3.5f, grisClaro)
         val progreso = if (d.progreso.isFinite()) d.progreso.coerceIn(0f, 1f) else 0f
-        rect(x, barraY, barraW * progreso, 7f, 3.5f, color)
+        val colorBarra = when (d.nivelTexto) {
+            "Baja" -> AndroidColor.parseColor("#607887")
+            "Moderada" -> AndroidColor.parseColor("#A86A18")
+            else -> color
+        }
+        rect(x, barraY, barraW * progreso, 7f, 3.5f, colorBarra)
         dibujar(descripcion, x, barraY + 14f)
         y += altura + 5f
     }

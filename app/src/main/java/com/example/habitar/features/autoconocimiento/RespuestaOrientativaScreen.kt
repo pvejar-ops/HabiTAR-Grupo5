@@ -32,12 +32,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-private val MoradoHeader = Color(0xFF5E72E4)
-private val MoradoPrimario = Color(0xFF6C63FF)
+private val MoradoHeader = Color(0xFF4E5FC6)
+private val MoradoPrimario = Color(0xFF584BD6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
 private val TextoSecundario = Color(0xFF49454F)
-private val GrisApoyo = Color(0xFF6B7280)
+private val GrisApoyo = Color(0xFF5F6674)
 private val VerdeDisclaimerFondo = Color(0xFFEDF6F2)
 private val VerdeDisclaimerBarra = Color(0xFF6C9A8B)
 private val VerdeDisclaimerTexto = Color(0xFF2E5A44)
@@ -301,7 +301,7 @@ fun RespuestaOrientativaScreen(
                         Spacer(Modifier.height(2.dp))
                         Text("Explorar herramienta de HabiTAR", fontSize = 13.sp, color = GrisApoyo)
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Ir a herramienta", tint = Color(0xFF9CA3AF))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Ir a herramienta", tint = Color(0xFF707889))
                 }
             }
             Spacer(Modifier.height(16.dp))

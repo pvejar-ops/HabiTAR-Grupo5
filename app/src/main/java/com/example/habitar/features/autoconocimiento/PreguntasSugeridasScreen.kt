@@ -19,13 +19,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MoradoHeader = Color(0xFF5E72E4)
-private val MoradoPrimario = Color(0xFF6C63FF)
+private val MoradoHeader = Color(0xFF4E5FC6)
+private val MoradoPrimario = Color(0xFF584BD6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
 private val TextoSecundario = Color(0xFF49454F)
-private val GrisApoyo = Color(0xFF798E9C)
-private val GrisBordeChip = Color(0xFFDCDCE5)
+private val GrisApoyo = Color(0xFF5F6674)
+private val GrisBordeChip = Color(0xFF828897)
 
 @Composable
 fun PreguntasSugeridasScreen(

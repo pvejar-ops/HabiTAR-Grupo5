@@ -30,13 +30,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MoradoPrimario = Color(0xFF6C63FF)
-private val MoradoHeader = Color(0xFF5E72E4)
+private val MoradoPrimario = Color(0xFF584BD6)
+private val MoradoHeader = Color(0xFF4E5FC6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
 private val GrisBorde = Color(0xFFE0E0E0)
 private val MoradoSeleccionFondo = Color(0xFFF0EEFF)
-private val GrisDotInactivo = Color(0xFFDCDCE5)
+private val GrisDotInactivo = Color(0xFF828897)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -263,7 +263,7 @@ fun PreguntaScreen(
                         val seleccionada = opcionSeleccionada == valor
 
                         val colorFondo = if (seleccionada) MoradoSeleccionFondo else Color.White
-                        val colorBorde = if (seleccionada) MoradoPrimario else GrisBorde
+                        val colorBorde = if (seleccionada) MoradoPrimario else Color(0xFF828897)
                         val grosorBorde = if (seleccionada) 2.dp else 1.dp
                         val pesoTexto = if (seleccionada) FontWeight.Bold else FontWeight.Normal
 
@@ -373,7 +373,7 @@ fun PreguntaScreen(
                 ) {
                     Text(
                         text = textoBoton,
-                        color = Color.White,
+                        color = if (respuestaValida && totalPreguntas > 0) Color.White else Color(0xFF49454F),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center

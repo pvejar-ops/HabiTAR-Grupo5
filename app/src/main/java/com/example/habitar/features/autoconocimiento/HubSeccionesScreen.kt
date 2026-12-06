@@ -38,12 +38,12 @@ data class ItemSeccion(
     val habilitada: Boolean = true
 )
 
-private val MoradoHeader = Color(0xFF5E72E4)
-private val MoradoPrimario = Color(0xFF6C63FF)
+private val MoradoHeader = Color(0xFF4E5FC6)
+private val MoradoPrimario = Color(0xFF584BD6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
 private val TextoSecundario = Color(0xFF49454F)
-private val GrisApoyo = Color(0xFF798E9C)
+private val GrisApoyo = Color(0xFF5F6674)
 
 @Composable
 fun HubSeccionesScreen(
@@ -300,7 +300,7 @@ fun HubSeccionesScreen(
                 ) {
                     Text(
                         text = "Reiniciar cuestionario y borrar respuestas locales",
-                        color = Color(0xFFE53935),
+                        color = Color(0xFFB3261E),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
@@ -333,7 +333,7 @@ fun HubSeccionesScreen(
                             mostrarDialogoReiniciar = false
                             Toast.makeText(context, "Progreso local borrado. Puedes comenzar de nuevo.", Toast.LENGTH_SHORT).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E))
                     ) {
                         Text(text = "Sí, borrar", color = Color.White)
                     }

@@ -25,8 +25,8 @@ fun InstruccionesSeccionScreen(
     onStartSeccion: (Int) -> Unit
 ) {
     // Tokens de color oficiales
-    val colorHeader = Color(0xFF5E72E4)
-    val colorPrimario = Color(0xFF6C63FF)
+    val colorHeader = Color(0xFF4E5FC6)
+    val colorPrimario = Color(0xFF584BD6)
     val colorFondo = Color(0xFFF8F9FE)
     val colorHero = Color(0xFFEEF0FC)
     val colorBordeCard = Color(0xFFE2E4F0)
@@ -153,7 +153,7 @@ fun InstruccionesSeccionScreen(
                         text = "📋 $nombreTest",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF5E72E4)
+                        color = Color(0xFF4E5FC6)
                     )
                 }
 

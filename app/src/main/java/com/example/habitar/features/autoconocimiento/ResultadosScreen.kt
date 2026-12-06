@@ -23,11 +23,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MoradoHeader = Color(0xFF5E72E4)
-private val MoradoPrimario = Color(0xFF6C63FF)
+private val MoradoHeader = Color(0xFF4E5FC6)
+private val MoradoPrimario = Color(0xFF584BD6)
 private val FondoPantalla = Color(0xFFF8F9FE)
 private val TextoNegro = Color(0xFF1C1B1F)
-private val TextoSecundario = Color(0xFF6B7280)
+private val TextoSecundario = Color(0xFF5F6674)
 private val VerdeDisclaimerFondo = Color(0xFFEDF6F2)
 private val VerdeDisclaimerBarra = Color(0xFF6C9A8B)
 private val VerdeDisclaimerTexto = Color(0xFF2E5A44)
@@ -257,9 +257,9 @@ fun ResultadosScreen(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, Color(0xFFE53935).copy(alpha = 0.5f)),
+                border = BorderStroke(1.dp, Color(0xFFB3261E)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFFE53935)
+                    contentColor = Color(0xFFB3261E)
                 )
             ) {
                 Icon(
@@ -298,14 +298,14 @@ fun ResultadosScreen(
                             Toast.makeText(context, "Respuestas eliminadas. Empezando de nuevo.", Toast.LENGTH_SHORT).show()
                             onReiniciarCuestionarioClick()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E))
                     ) {
                         Text(text = "Sí, reiniciar", color = Color.White)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { mostrarDialogoReiniciar = false }) {
-                        Text(text = "Cancelar", color = Color(0xFF6B7280))
+                        Text(text = "Cancelar", color = Color(0xFF5F6674))
                     }
                 }
             )
@@ -343,7 +343,7 @@ private fun ItemSubescala(
             ) {
                 Text(
                     text = nivelTexto,
-                    color = Color.White,
+                    color = if (nivelTexto == "Alta") Color.White else TextoNegro,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -358,7 +358,11 @@ private fun ItemSubescala(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp)),
-            color = nivelColor,
+            color = when (nivelTexto) {
+                "Baja" -> Color(0xFF607887)
+                "Moderada" -> Color(0xFFA86A18)
+                else -> nivelColor
+            },
             trackColor = Color(0xFFE5E7EB)
         )
 

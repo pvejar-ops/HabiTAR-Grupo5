@@ -19,8 +19,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MoradoPrimario = Color(0xFF6C63FF)
-private val MoradoHeader = Color(0xFF5E72E4)
+private val MoradoPrimario = Color(0xFF584BD6)
+private val MoradoHeader = Color(0xFF4E5FC6)
 private val VerdeSalviaFondo = Color(0xFFE2EFE9)
 private val VerdeSalviaIcono = Color(0xFF4A7C59)
 private val FondoPantalla = Color(0xFFF8F9FE)

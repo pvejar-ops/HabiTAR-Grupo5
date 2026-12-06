@@ -25,8 +25,8 @@ fun ConsentimientoScreen(
     onCancelToMenu: () -> Unit
 ) {
     // Tokens de estilo
-    val colorHeader = Color(0xFF5E72E4)
-    val colorPrimario = Color(0xFF6C63FF)
+    val colorHeader = Color(0xFF4E5FC6)
+    val colorPrimario = Color(0xFF584BD6)
     val colorFondo = Color(0xFFF8F9FE)
     val colorBordeCard = Color(0xFFE2E4F0)
 
@@ -235,8 +235,8 @@ fun ConsentimientoScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorPrimario,
                     contentColor = Color.White,
-                    disabledContainerColor = colorPrimario.copy(alpha = 0.45f),
-                    disabledContentColor = Color.White.copy(alpha = 0.85f)
+                    disabledContainerColor = Color(0xFFE0E0E0),
+                    disabledContentColor = Color(0xFF49454F)
                 )
             ) {
                 Text(
