@@ -3,9 +3,14 @@ package com.example.habitar.features.autoconocimiento
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,13 +52,16 @@ fun PreguntaScreen(
     val preguntas = if (idSeccion == 1) viewModel.preguntasCatq else viewModel.preguntasRbq2a
     val totalPreguntas = preguntas.size
 
-    var indiceActual by rememberSaveable(indiceInicial) { mutableIntStateOf(indiceInicial) }
+    var indiceActual by rememberSaveable(idSeccion, indiceInicial, esModoEdicion) {
+        mutableIntStateOf(indiceInicial.coerceIn(0, (totalPreguntas - 1).coerceAtLeast(0)))
+    }
     val idPreguntaActual = indiceActual + 1
 
     val respuestaGuardada = viewModel.obtenerRespuestaActual(idSeccion, idPreguntaActual)
-    var opcionSeleccionada by remember(indiceActual, respuestaGuardada) {
+    var respuestaTemporal by rememberSaveable(idSeccion, indiceInicial, esModoEdicion) {
         mutableStateOf(respuestaGuardada)
     }
+    val opcionSeleccionada = if (esModoEdicion) respuestaTemporal else respuestaGuardada
 
     val textoPregunta = preguntas.getOrElse(indiceActual) { "" }
     val tituloSeccion = if (idSeccion == 1) "Cómo me relaciono" else "Rutinas e intereses"
@@ -67,13 +78,28 @@ fun PreguntaScreen(
         )
     } else {
         listOf(
-            1 to "Nunca",
+            1 to "Nunca o casi nunca",
             2 to "A veces",
             3 to "Con frecuencia"
         )
     }
 
-    val alturaOpcion = if (idSeccion == 2) 56.dp else 46.dp
+    val rangoValido = if (idSeccion == 1) 1..7 else 1..3
+    val pendientes = preguntas.indices.filter { index ->
+        viewModel.obtenerRespuestaActual(idSeccion, index + 1)?.let { it in rangoValido } != true
+    }
+    val respondidas = totalPreguntas - pendientes.size
+    val respuestaValida = opcionSeleccionada?.let { it in rangoValido } == true
+    val alturaOpcion = if (idSeccion == 2) 56.dp else 48.dp
+    val estadoBolitas = rememberLazyListState()
+    val scrollContenido = rememberScrollState()
+
+    LaunchedEffect(indiceActual, esModoEdicion) {
+        if (!esModoEdicion && totalPreguntas > 0) {
+            estadoBolitas.scrollToItem((indiceActual - 2).coerceAtLeast(0))
+        }
+        scrollContenido.scrollTo(0)
+    }
 
     Scaffold(
         containerColor = FondoPantalla
@@ -128,119 +154,157 @@ fun PreguntaScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Indicador de Progreso con Bolitas (Clickeables)
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                itemsIndexed(preguntas) { index, _ ->
-                    val yaRespondida = viewModel.obtenerRespuestaActual(idSeccion, index + 1) != null
-                    val esActual = index == indiceActual
+            Text(
+                text = "Pregunta ${indiceActual + 1} de $totalPreguntas · $respondidas respondidas",
+                fontSize = 13.sp,
+                color = Color(0xFF49454F),
+                textAlign = TextAlign.Center
+            )
 
-                    val colorPunto = when {
-                        esActual -> MoradoPrimario
-                        yaRespondida -> MoradoHeader
-                        else -> GrisDotInactivo
-                    }
-
-                    val tamano = if (esActual) 9.dp else 7.dp
-
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 3.dp)
-                            .size(tamano)
-                            .clip(CircleShape)
-                            .background(colorPunto)
-                            .clickable { indiceActual = index }
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Enunciado de la Pregunta con Botón (?)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Text(
-                    text = "${indiceActual + 1}. $textoPregunta",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextoNegro,
-                    lineHeight = 24.sp,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MoradoPrimario)
-                        .clickable { viewModel.setAyudaVisible(true) },
-                    contentAlignment = Alignment.Center
+            // Los puntos conservan su tamaño visual y tienen un área táctil mayor.
+            if (!esModoEdicion) {
+                LazyRow(
+                    state = estadoBolitas,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "?",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Lista de Opciones
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                opciones.forEach { (valor, texto) ->
-                    val seleccionada = opcionSeleccionada == valor
-
-                    val colorFondo = if (seleccionada) MoradoSeleccionFondo else Color.White
-                    val colorBorde = if (seleccionada) MoradoPrimario else GrisBorde
-                    val grosorBorde = if (seleccionada) 2.dp else 1.dp
-                    val pesoTexto = if (seleccionada) FontWeight.Bold else FontWeight.Normal
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(alturaOpcion)
-                            .clickable {
-                                opcionSeleccionada = valor
-                                viewModel.guardarRespuesta(idSeccion, idPreguntaActual, valor)
-                            },
-                        shape = RoundedCornerShape(12.dp),
-                        color = colorFondo,
-                        border = BorderStroke(grosorBorde, colorBorde)
-                    ) {
+                    itemsIndexed(preguntas) { index, _ ->
+                        val yaRespondida = index !in pendientes
+                        val esActual = index == indiceActual
+                        val colorPunto = when {
+                            esActual -> MoradoPrimario
+                            yaRespondida -> MoradoHeader
+                            else -> GrisDotInactivo
+                        }
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.CenterStart
+                                .size(48.dp)
+                                .semantics {
+                                    contentDescription = "Pregunta ${index + 1}, ${if (yaRespondida) "respondida" else "pendiente"}"
+                                }
+                                .selectable(
+                                    selected = esActual,
+                                    onClick = { indiceActual = index },
+                                    role = Role.Tab
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = texto,
-                                fontSize = 15.sp,
-                                fontWeight = pesoTexto,
-                                color = if (seleccionada) MoradoPrimario else TextoNegro
+                            Box(
+                                modifier = Modifier
+                                    .size(if (esActual) 9.dp else 7.dp)
+                                    .clip(CircleShape)
+                                    .background(colorPunto)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            // El contenido se desplaza sin ocultar los botones inferiores.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollContenido)
+                    .padding(bottom = 12.dp)
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Enunciado de la Pregunta con Botón (?)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = "${indiceActual + 1}. $textoPregunta",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextoNegro,
+                        lineHeight = 24.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .semantics { contentDescription = "Ayuda sobre esta pregunta" }
+                            .clickable(role = Role.Button) { viewModel.setAyudaVisible(true) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier.size(32.dp).clip(CircleShape).background(MoradoPrimario),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "?",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Lista de Opciones
+                Column(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    opciones.forEach { (valor, texto) ->
+                        val seleccionada = opcionSeleccionada == valor
+
+                        val colorFondo = if (seleccionada) MoradoSeleccionFondo else Color.White
+                        val colorBorde = if (seleccionada) MoradoPrimario else GrisBorde
+                        val grosorBorde = if (seleccionada) 2.dp else 1.dp
+                        val pesoTexto = if (seleccionada) FontWeight.Bold else FontWeight.Normal
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = alturaOpcion)
+                                .selectable(
+                                    selected = seleccionada,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        if (esModoEdicion) {
+                                            respuestaTemporal = valor
+                                        } else {
+                                            viewModel.guardarRespuesta(idSeccion, idPreguntaActual, valor)
+                                        }
+                                    }
+                                ),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colorFondo,
+                            border = BorderStroke(grosorBorde, colorBorde)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = alturaOpcion)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = texto,
+                                    fontSize = 15.sp,
+                                    fontWeight = pesoTexto,
+                                    color = if (seleccionada) MoradoPrimario else TextoNegro
+                                )
+                            }
+                        }
+                    }
+                }
+
+            }
 
             // Botones Inferiores Inteligentes
             Row(
@@ -271,19 +335,33 @@ fun PreguntaScreen(
 
                 val textoBoton = when {
                     esModoEdicion -> "GUARDAR Y REVISAR"
-                    esUltimaPregunta -> "REVISAR"
+                    pendientes.isEmpty() -> "REVISAR"
+                    esUltimaPregunta -> "IR A PENDIENTE"
                     else -> "SIGUIENTE"
                 }
 
                 Button(
                     onClick = {
-                        if (esModoEdicion || esUltimaPregunta) {
-                            onFinishSeccion()
+                        if (esModoEdicion) {
+                            val valor = respuestaTemporal
+                            if (valor != null && valor in rangoValido) {
+                                viewModel.guardarRespuesta(idSeccion, idPreguntaActual, valor)
+                                onFinishSeccion()
+                            }
                         } else {
-                            indiceActual++
+                            // Comprobar el estado real al pulsar, no solo el texto del botón.
+                            val primeraPendiente = preguntas.indices.firstOrNull { index ->
+                                viewModel.obtenerRespuestaActual(idSeccion, index + 1)
+                                    ?.let { it in rangoValido } != true
+                            }
+                            when {
+                                primeraPendiente == null && totalPreguntas > 0 -> onFinishSeccion()
+                                esUltimaPregunta && primeraPendiente != null -> indiceActual = primeraPendiente
+                                indiceActual < totalPreguntas - 1 -> indiceActual++
+                            }
                         }
                     },
-                    enabled = opcionSeleccionada != null,
+                    enabled = respuestaValida && totalPreguntas > 0,
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),

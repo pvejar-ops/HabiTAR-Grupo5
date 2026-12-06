@@ -32,6 +32,7 @@ fun PausaGuardadaScreen(
     idSeccion: Int,
     respondidas: Int,
     totalPreguntas: Int,
+    siguientePregunta: Int,
     onVolverMenuClick: () -> Unit,
     onSeguirRespondiendoClick: () -> Unit
 ) {
@@ -42,12 +43,10 @@ fun PausaGuardadaScreen(
         else -> "Comunicación"
     }
 
-    val siguientePregunta = (respondidas + 1).coerceAtMost(totalPreguntas)
-
     val mensajeProgreso = if (respondidas >= totalPreguntas) {
         "Completaste las $totalPreguntas preguntas de “$nombreSeccion”. Puedes revisar tus respuestas o confirmar cuando gustes."
     } else {
-        "Respondiste $respondidas de $totalPreguntas preguntas de “$nombreSeccion”. Cuando vuelvas, seguirás desde la pregunta $siguientePregunta."
+        "Respondiste $respondidas de $totalPreguntas preguntas de “$nombreSeccion”. Cuando vuelvas, seguirás desde la primera pregunta pendiente ($siguientePregunta)."
     }
 
     Scaffold(

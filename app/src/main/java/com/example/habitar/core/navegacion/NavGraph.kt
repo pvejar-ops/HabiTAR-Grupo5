@@ -324,7 +324,13 @@ fun AppNavGraph(
                     navController.navigate(Screen.AutoconocimientoPausaGuardada.createRoute(idSeccion))
                 },
                 onFinishSeccion = {
-                    navController.navigate(Screen.AutoconocimientoRevision.createRoute(idSeccion))
+                    if (modoEdicion) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(
+                            Screen.AutoconocimientoRevision.createRoute(idSeccion)
+                        )
+                    }
                 }
             )
         }
@@ -334,21 +340,32 @@ fun AppNavGraph(
             arguments = listOf(navArgument("idSeccion") { type = NavType.IntType })
         ) { backStackEntry ->
             val idSeccion = backStackEntry.arguments?.getInt("idSeccion") ?: 1
-            val respondidas = autoconocimientoViewModel.obtenerCantidadRespondidas(idSeccion)
             val total = autoconocimientoViewModel.obtenerTotalPreguntas(idSeccion)
+            val rangoValido = if (idSeccion == 1) 1..7 else 1..3
+
+            val preguntasPendientes = (1..total).filter { idPregunta ->
+                autoconocimientoViewModel.obtenerRespuestaActual(idSeccion, idPregunta)
+                    ?.let { it in rangoValido } != true
+            }
+            val respondidas = total - preguntasPendientes.size
+            val siguientePregunta = preguntasPendientes.firstOrNull() ?: total.coerceAtLeast(1)
 
             PausaGuardadaScreen(
                 idSeccion = idSeccion,
                 respondidas = respondidas,
                 totalPreguntas = total,
+                siguientePregunta = siguientePregunta,
                 onVolverMenuClick = {
                     navController.navigate(Screen.Menu.route) {
                         popUpTo(Screen.Menu.route) { inclusive = true }
                     }
                 },
                 onSeguirRespondiendoClick = {
-                    val indice = autoconocimientoViewModel.obtenerPrimerIndiceSinResponder(idSeccion)
-                    navController.navigate(Screen.AutoconocimientoPregunta.createRoute(idSeccion, indice))
+                    navController.navigate(
+                        Screen.AutoconocimientoPregunta.createRoute(idSeccion, siguientePregunta - 1)
+                    ) {
+                        popUpTo(Screen.AutoconocimientoPregunta.route) { inclusive = true }
+                    }
                 }
             )
         }
