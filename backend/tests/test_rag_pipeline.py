@@ -12,8 +12,8 @@ from app.services.rag_pipeline import RAGPipelineService, DEFAULT_CORPUS_DIR
 class TestRAGPipeline(unittest.TestCase):
     def test_corpus_chunking(self):
         chunks = chunk_corpus(DEFAULT_CORPUS_DIR)
-        # Se esperan 50 fragmentos de 10 documentos en el corpus v0.2
-        self.assertEqual(len(chunks), 50)
+        # Se esperan 62 fragmentos de 13 documentos en el corpus (v0.2 + doc13..doc15)
+        self.assertEqual(len(chunks), 62)
         first_chunk = chunks[0]
         self.assertIn("chunk_id", first_chunk)
         self.assertIn("texto", first_chunk)
@@ -52,8 +52,25 @@ class TestRAGPipeline(unittest.TestCase):
     def test_retriever_filters_zero_scores(self):
         chunks = chunk_corpus(DEFAULT_CORPUS_DIR)
         retriever = CorpusRetriever(chunks)
-        results = retriever.search("¿Cómo anticipar cambios en mi semana?", top_k=3, with_score=True)
+        results = retriever.search("xyznonexistenttoken123", top_k=3, with_score=True)
         self.assertEqual(results, [])
+
+    def test_retriever_covers_seven_fixed_questions(self):
+        chunks = chunk_corpus(DEFAULT_CORPUS_DIR)
+        retriever = CorpusRetriever(chunks)
+        fixed_questions = [
+            "¿Cómo prepararme para situaciones sociales?",
+            "¿Cómo comunicar cómo me siento?",
+            "¿Cómo anticipar cambios en mi semana?",
+            "¿Cómo organizarme en semanas de pruebas?",
+            "¿Qué hacer cuando me siento sobrecargado/a?",
+            "¿Cómo recuperar energía tras un día intenso?",
+            "¿Qué estímulos podrían estar afectándome?",
+        ]
+        for q in fixed_questions:
+            results = retriever.search(q, top_k=3, with_score=True)
+            self.assertGreater(len(results), 0, msg=f"Sin resultados para: {q}")
+            self.assertGreater(results[0][1], 0.1, msg=f"Score bajo para: {q}")
 
     def test_output_guardrail(self):
         # Frases diagnósticas prohibidas
@@ -122,7 +139,7 @@ class TestOrientationAPIEndpoint(unittest.TestCase):
         response = self.client.post(
             "/api/v1/orientation/generate",
             json={
-                "query": "¿Cómo anticipar cambios en mi semana?",
+                "query": "xyznonexistenttoken123",
                 "user_profile": {"arquetipo": "El Creativo", "necesidades_ux": ["Anticipación"]},
                 "top_k": 3,
             },
