@@ -49,6 +49,12 @@ class TestRAGPipeline(unittest.TestCase):
         hits_valid = evaluate_input("¿Qué mide el CAT-Q y cómo se definen las subescalas?")
         self.assertEqual(len(hits_valid), 0)
 
+    def test_retriever_filters_zero_scores(self):
+        chunks = chunk_corpus(DEFAULT_CORPUS_DIR)
+        retriever = CorpusRetriever(chunks)
+        results = retriever.search("¿Cómo anticipar cambios en mi semana?", top_k=3, with_score=True)
+        self.assertEqual(results, [])
+
     def test_output_guardrail(self):
         # Frases diagnósticas prohibidas
         infracciones = evaluate_output("Según los resultados, tienes autismo severo.")
@@ -108,7 +114,39 @@ class TestOrientationAPIEndpoint(unittest.TestCase):
         data = response.json()
         self.assertFalse(data["blocked"])
         self.assertEqual(len(data["sources"]), 3)
+        self.assertTrue(all(src["score"] > 0 for src in data["sources"]))
         self.assertIn("Aviso Importante", data["disclaimer"])
+        self.assertIn("metadata", data)
+
+    def test_orientation_insufficient_context_returns_no_fake_sources(self):
+        response = self.client.post(
+            "/api/v1/orientation/generate",
+            json={
+                "query": "¿Cómo anticipar cambios en mi semana?",
+                "user_profile": {"arquetipo": "El Creativo", "necesidades_ux": ["Anticipación"]},
+                "top_k": 3,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["blocked"])
+        self.assertEqual(data["layer"], "insufficient_context")
+        self.assertEqual(data["sources"], [])
+        self.assertIn("El contexto disponible no aporta respaldo suficiente", data["response"])
+        self.assertTrue(data["metadata"]["insufficient_context"])
+
+    def test_fallback_uses_distinct_corpus_excerpts(self):
+        res_catq = self.client.post(
+            "/api/v1/orientation/generate",
+            json={"query": "¿Qué mide el CAT-Q?", "top_k": 3},
+        ).json()
+        res_rbq = self.client.post(
+            "/api/v1/orientation/generate",
+            json={"query": "¿Qué son las conductas repetitivas?", "top_k": 3},
+        ).json()
+        self.assertNotEqual(res_catq["response"], res_rbq["response"])
+        self.assertIn("doc05_ficha_catq#1", res_catq["response"])
+        self.assertIn("doc09_faq_usuario#3", res_rbq["response"])
 
 
 if __name__ == "__main__":

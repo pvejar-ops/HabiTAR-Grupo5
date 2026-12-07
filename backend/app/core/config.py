@@ -17,7 +17,9 @@ class Settings(BaseSettings):
 
     # Google Gemini API
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_THINKING_LEVEL: str = "LOW"
+    GEMINI_MAX_OUTPUT_TOKENS: int = 2048
 
     # Supabase Persistence
     SUPABASE_URL: str = ""

@@ -72,7 +72,7 @@ class RAGPipelineService:
 
         # 3. Agente Procesador (RAG)
         context_text, retrieved_chunks, scores = self.processor.retrieve_context(
-            query, top_k=top_k
+            query, top_k=top_k, min_score=0.0
         )
         sources = [
             {
@@ -83,6 +83,20 @@ class RAGPipelineService:
             }
             for c, score in zip(retrieved_chunks, scores)
         ]
+
+        if not retrieved_chunks:
+            return {
+                "query": query,
+                "response": self.reporter.build_no_evidence_response(profile_text),
+                "sources": [],
+                "layer": "insufficient_context",
+                "blocked": False,
+                "metadata": {
+                    "elapsed_sec": 0.0,
+                    "simulated": False,
+                    "insufficient_context": True,
+                },
+            }
 
         # 4. Agente de Informe
         report_text, meta, blocked_output = self.reporter.generate_report(

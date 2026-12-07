@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
 from fastapi import APIRouter
@@ -28,6 +29,7 @@ class OrientationResponse(BaseModel):
     layer: str
     blocked: bool
     disclaimer: str
+    metadata: Optional[Dict[str, Any]] = None
 
 
 @router.post(
@@ -49,7 +51,8 @@ async def generate_orientation(payload: OrientationRequest):
     if payload.screening_summary:
         profile_data["resumen_scores"] = payload.screening_summary
 
-    result = pipeline.run(
+    result = await asyncio.to_thread(
+        pipeline.run,
         query=payload.query,
         user_profile=profile_data,
         top_k=payload.top_k,
@@ -62,4 +65,5 @@ async def generate_orientation(payload: OrientationRequest):
         layer=result["layer"],
         blocked=result["blocked"],
         disclaimer=DISCLAIMER_CLINICO_NO_DIAGNOSTICO,
+        metadata=result.get("metadata"),
     )

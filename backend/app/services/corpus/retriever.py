@@ -37,8 +37,14 @@ class CorpusRetriever:
         else:
             self.tfidf_matrix = None
 
-    def search(self, query: str, top_k: int = 3, with_score: bool = False) -> List[Any]:
-        """Busca los fragmentos más relevantes para una consulta dada."""
+    def search(
+        self,
+        query: str,
+        top_k: int = 3,
+        with_score: bool = False,
+        min_score: float = 0.0,
+    ) -> List[Any]:
+        """Busca los fragmentos más relevantes con similitud superior a min_score."""
         if not self.chunks or self.tfidf_matrix is None:
             return []
 
@@ -46,7 +52,12 @@ class CorpusRetriever:
         sims = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
 
         top_indices = sims.argsort()[::-1][:top_k]
+        results = [
+            (self.chunks[i], float(sims[i]))
+            for i in top_indices
+            if float(sims[i]) > min_score
+        ]
 
         if with_score:
-            return [(self.chunks[i], float(sims[i])) for i in top_indices]
-        return [self.chunks[i] for i in top_indices]
+            return results
+        return [c for c, _ in results]

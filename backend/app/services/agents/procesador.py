@@ -14,10 +14,12 @@ class ProcessorAgent:
         self.retriever = retriever
 
     def retrieve_context(
-        self, query: str, top_k: int = 3
+        self, query: str, top_k: int = 3, min_score: float = 0.0
     ) -> Tuple[str, List[Dict[str, Any]], List[float]]:
-        """Recupera los K fragmentos más relevantes y los formatea como contexto documentado."""
-        results = self.retriever.search(query, top_k=top_k, with_score=True)
+        """Recupera los K fragmentos relevantes (> min_score) y formatea el contexto."""
+        results = self.retriever.search(
+            query, top_k=top_k, with_score=True, min_score=min_score
+        )
         chunks = [c for c, _ in results]
         scores = [float(s) for _, s in results]
 
